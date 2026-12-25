@@ -56,6 +56,7 @@
     .msg { margin-top: 8px; font-size: 0.84rem; color: var(--gold); text-align: center; }
     .modal-bg { position: fixed; inset: 0; background: rgba(2, 6, 15, 0.85); display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 50; }
     .modal-card { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--card); border: 1px solid var(--accent); border-radius: 16px; padding: 18px; }
+    .upload-box { background: #0b0f19; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; }
   </style>
 </head>
 <body>
@@ -152,6 +153,16 @@
       <input type="text" id="admTitulo" />
       <label>URL imagen del producto/premio</label>
       <input type="text" id="admImagen" />
+
+      <div class="upload-box">
+        <label for="admImgbbKey">ImgBB API Key (se guarda en este teléfono)</label>
+        <input type="password" id="admImgbbKey" placeholder="Pega aquí tu API Key de ImgBB" onchange="guardarImgbbKeyLocal()" />
+        <label for="admImgbbFile" style="margin-top:10px; display:block;">Seleccionar foto desde el teléfono</label>
+        <input type="file" id="admImgbbFile" accept="image/*" />
+        <button type="button" class="btn-green" id="btnSubirImgbb" onclick="subirImagenImgBB()">Subir foto a ImgBB</button>
+        <div id="admImgbbMsg" class="msg"></div>
+      </div>
+
       <label>Cupo máximo de jugadores</label>
       <input type="number" id="admCupo" min="2" max="500" />
       <label>Duración de la batalla (segundos)</label>
@@ -226,6 +237,59 @@
       const m = Math.floor(s / 60);
       const r = s % 60;
       return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function guardarImgbbKeyLocal() {
+      const key = document.getElementById("admImgbbKey").value.trim();
+      localStorage.setItem("tap_imgbb_key", key);
+    }
+
+    async function subirImagenImgBB() {
+      const msg = document.getElementById("admImgbbMsg");
+      const btn = document.getElementById("btnSubirImgbb");
+      const apiKey = document.getElementById("admImgbbKey").value.trim() || localStorage.getItem("tap_imgbb_key") || "";
+      const fileInput = document.getElementById("admImgbbFile");
+      const archivo = fileInput.files && fileInput.files[0];
+
+      if (!apiKey) {
+        msg.textContent = "Primero pega tu ImgBB API Key.";
+        return;
+      }
+      if (!archivo) {
+        msg.textContent = "Selecciona una foto desde tu teléfono.";
+        return;
+      }
+
+      localStorage.setItem("tap_imgbb_key", apiKey);
+      btn.disabled = true;
+      msg.textContent = "Subiendo foto a ImgBB...";
+
+      try {
+        const formData = new FormData();
+        formData.append("image", archivo);
+
+        const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+
+        if (!data.success || !data.data || !data.data.url) {
+          msg.textContent = (data.error && data.error.message) || "No se pudo subir la imagen a ImgBB.";
+          return;
+        }
+
+        const urlFinal = data.data.display_url || data.data.url;
+        document.getElementById("admImagen").value = urlFinal;
+        document.getElementById("premioImg").src = urlFinal;
+        fileInput.value = "";
+        msg.textContent = "Foto subida. Ahora pulsa Guardar Configuración.";
+      } catch (err) {
+        console.error(err);
+        msg.textContent = "Error de red al subir a ImgBB.";
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function cargarEstado() {
@@ -464,6 +528,8 @@
         : adminUserIdActual
           ? `Admin actual: ${adminUserIdActual} (Tu ID: ${userId || "sin registro"})`
           : "Sin administrador asignado aún.";
+      document.getElementById("admImgbbKey").value = localStorage.getItem("tap_imgbb_key") || "";
+      document.getElementById("admImgbbMsg").textContent = "";
       document.getElementById("admMsg").textContent = "";
       document.getElementById("modalAdmin").classList.remove("hidden");
     }
@@ -484,6 +550,7 @@
     }
 
     async function guardarConfigAdmin() {
+      guardarImgbbKeyLocal();
       const payload = {
         action: "save_config",
         userId,
