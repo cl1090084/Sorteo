@@ -31,6 +31,23 @@
     h2 { font-size: 1.05rem; margin-bottom: 6px; }
     p, label { font-size: 0.88rem; color: var(--muted); line-height: 1.35; }
     .row-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 0.85rem; }
+    .session-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #0b0f19; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-top: 10px; font-size: 0.84rem;
+    }
+    .btn-mini {
+      width: auto; margin-top: 0; padding: 6px 10px; font-size: 0.78rem;
+      border-radius: 8px; background: #334155; color: var(--text);
+    }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .auth-tab {
+      margin-top: 0; padding: 9px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0b0f19; color: var(--muted);
+    }
+    .auth-tab.active {
+      border-color: var(--accent); color: var(--accent); background: #0d1629;
+    }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; margin-top: 6px; }
     .badge-wait { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
     .badge-live { background: rgba(16, 185, 129, 0.2); color: var(--green); }
@@ -75,10 +92,28 @@
         <span>Listos: <strong id="countListos">0</strong></span>
         <span>Tiempo: <strong id="relojGlobal">--:--</strong></span>
       </div>
+      <div id="sessionBar" class="session-bar hidden">
+        <span>Cuenta: <strong id="sessionUsuarioTxt">-</strong></span>
+        <button type="button" class="btn-mini" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </div>
+
+    <!-- 0. Cuenta: Iniciar Sesión / Crear Cuenta -->
+    <div id="viewAuth" class="card">
+      <h2>0. Acceso de Jugador</h2>
+      <p>Crea tu cuenta o inicia sesión para guardar tu progreso y vincular tu pago.</p>
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="auth-tab active" onclick="cambiarModoAuth('login')">Iniciar Sesión</button>
+        <button type="button" id="tabRegister" class="auth-tab" onclick="cambiarModoAuth('register')">Crear Cuenta</button>
+      </div>
+      <input type="text" id="authUsuario" placeholder="Usuario único (mín. 3 caracteres)" autocomplete="username" />
+      <input type="password" id="authPassword" placeholder="Contraseña (mín. 4 caracteres)" autocomplete="current-password" />
+      <button type="button" id="btnAuthSubmit" class="btn-primary" onclick="enviarAuth()">Iniciar Sesión</button>
+      <div id="authMsg" class="msg"></div>
     </div>
 
     <!-- 1. Registro -->
-    <div id="viewRegistro" class="card">
+    <div id="viewRegistro" class="card hidden">
       <h2>1. Inscripción y Pago Móvil</h2>
       <div class="pm-box" id="pagoMovilBox">Cargando datos de Pago Móvil...</div>
       <input type="text" id="inputNombre" placeholder="Tu nombre o alias" />
@@ -208,6 +243,8 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbwWplracRsttJVjeI0BrXkQLYin44EL5-Jay9DDF3x8MNzKcAXgnjT2prRuRr1Uw4QO/exec";
 
     let userId = localStorage.getItem("tap_userId") || "";
+    let usuarioActual = localStorage.getItem("tap_usuario") || "";
+    let modoAuth = "login";
     let puntosConfirmados = 0;
     let tapsPendientes = 0;
     let enviandoTaps = false;
@@ -237,6 +274,73 @@
       const m = Math.floor(s / 60);
       const r = s % 60;
       return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function cambiarModoAuth(modo) {
+      modoAuth = modo;
+      document.getElementById("tabLogin").classList.toggle("active", modo === "login");
+      document.getElementById("tabRegister").classList.toggle("active", modo === "register");
+      document.getElementById("btnAuthSubmit").textContent = modo === "login" ? "Iniciar Sesión" : "Crear Cuenta";
+      document.getElementById("authMsg").textContent = "";
+    }
+
+    function actualizarBarraSesion() {
+      const bar = document.getElementById("sessionBar");
+      if (userId) {
+        bar.classList.remove("hidden");
+        document.getElementById("sessionUsuarioTxt").textContent = usuarioActual || userId;
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    function cerrarSesion() {
+      userId = "";
+      usuarioActual = "";
+      puntosConfirmados = 0;
+      tapsPendientes = 0;
+      localStorage.removeItem("tap_userId");
+      localStorage.removeItem("tap_usuario");
+      actualizarBarraSesion();
+      actualizarVistas(null);
+    }
+
+    async function enviarAuth() {
+      const usuario = document.getElementById("authUsuario").value.trim().toLowerCase();
+      const password = document.getElementById("authPassword").value;
+      const msg = document.getElementById("authMsg");
+
+      if (!usuario || !password) {
+        msg.textContent = "Completa usuario y contraseña.";
+        return;
+      }
+
+      const action = modoAuth === "login" ? "login_user" : "register_user";
+      msg.textContent = modoAuth === "login" ? "Verificando credenciales..." : "Creando cuenta...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action, usuario, password })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          msg.textContent = data.error || "No se pudo completar el acceso.";
+          return;
+        }
+        userId = data.userId;
+        usuarioActual = data.usuario || usuario;
+        localStorage.setItem("tap_userId", userId);
+        localStorage.setItem("tap_usuario", usuarioActual);
+        document.getElementById("authPassword").value = "";
+        msg.textContent = "";
+        actualizarBarraSesion();
+        cargarEstado();
+      } catch (err) {
+        console.error(err);
+        msg.textContent = "Error de conexión con el servidor.";
+      }
     }
 
     function guardarImgbbKeyLocal() {
@@ -315,7 +419,6 @@
         badge.textContent = estadoEventoActual;
         badge.className = "badge " + (estadoEventoActual === "EN_BATALLA" ? "badge-live" : "badge-wait");
 
-        // Precargar inputs del admin si no está editando
         if (document.getElementById("modalAdmin").classList.contains("hidden")) {
           document.getElementById("admTitulo").value = data.tituloEvento || "";
           document.getElementById("admImagen").value = data.imagenPremio || "";
@@ -329,6 +432,7 @@
           document.getElementById("admPMult3").value = preciosActuales.mult3;
         }
 
+        actualizarBarraSesion();
         actualizarVistas(data.user);
         renderRanking(data.ranking);
       } catch (err) {
@@ -337,12 +441,19 @@
     }
 
     function actualizarVistas(user) {
+      const vAuth = document.getElementById("viewAuth");
       const vReg = document.getElementById("viewRegistro");
       const vEsp = document.getElementById("viewEspera");
       const vBat = document.getElementById("viewBatalla");
+      vAuth.classList.add("hidden");
       vReg.classList.add("hidden");
       vEsp.classList.add("hidden");
       vBat.classList.add("hidden");
+
+      if (!userId) {
+        vAuth.classList.remove("hidden");
+        return;
+      }
 
       if (!user) {
         vReg.classList.remove("hidden");
@@ -359,8 +470,6 @@
       } else if (user.estadoPago === "RECHAZADO") {
         vReg.classList.remove("hidden");
         document.getElementById("regMsg").textContent = "Pago rechazado. Envía una nueva referencia.";
-        localStorage.removeItem("tap_userId");
-        userId = "";
       } else if (user.estadoPago === "APROBADO") {
         if (estadoEventoActual === "EN_BATALLA") {
           vBat.classList.remove("hidden");
@@ -391,6 +500,10 @@
     }
 
     async function registrarPago() {
+      if (!userId) {
+        actualizarVistas(null);
+        return;
+      }
       const nombre = document.getElementById("inputNombre").value.trim();
       const referencia = document.getElementById("inputRef").value.trim();
       if (!nombre || !referencia) {
@@ -400,11 +513,11 @@
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ action: "register", nombre, referencia })
+        body: JSON.stringify({ action: "register", userId, nombre, referencia })
       });
       const data = await res.json();
       if (data.ok) {
-        userId = data.userId;
+        userId = data.userId || userId;
         localStorage.setItem("tap_userId", userId);
         document.getElementById("regMsg").textContent = "";
         cargarEstado();
@@ -590,6 +703,7 @@
       `).join("");
     }
 
+    actualizarBarraSesion();
     cargarEstado();
     setInterval(cargarEstado, 3000);
   </script>
