@@ -74,6 +74,7 @@
     .modal-bg { position: fixed; inset: 0; background: rgba(2, 6, 15, 0.85); display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 50; }
     .modal-card { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--card); border: 1px solid var(--accent); border-radius: 16px; padding: 18px; }
     .upload-box { background: #0b0f19; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; }
+    .preview-mini { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -86,7 +87,7 @@
           <span id="estadoBadge" class="badge badge-wait">Conectando...</span>
         </div>
       </div>
-      <img id="premioImg" class="hero-img" src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800" alt="Premio" />
+      <img id="premioImg" class="hero-img" src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800" alt="Premio del sorteo" />
       <div class="row-stats">
         <span>Aprobados: <strong id="countAprobados">0</strong>/<strong id="maxJugadores">100</strong></span>
         <span>Listos: <strong id="countListos">0</strong></span>
@@ -187,7 +188,8 @@
       <label>Título del evento</label>
       <input type="text" id="admTitulo" />
       <label>URL imagen del producto/premio</label>
-      <input type="text" id="admImagen" />
+      <input type="text" id="admImagen" oninput="actualizarPreviewAdmin()" />
+      <img id="admPreviewImg" class="preview-mini" src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800" alt="Vista previa del sorteo" />
 
       <div class="upload-box">
         <label for="admImgbbKey">ImgBB API Key (se guarda en este teléfono)</label>
@@ -204,8 +206,8 @@
       <input type="number" id="admDuracion" min="15" max="3600" />
       <label>Datos de Pago Móvil</label>
       <input type="text" id="admPagoMovil" />
-      <label>Chat ID Admin Telegram (opcional)</label>
-      <input type="text" id="admChatId" />
+      <label>Chat ID Admin Telegram</label>
+      <input type="text" id="admChatId" placeholder="Ej: 123456789" />
 
       <div class="boost-grid">
         <div>
@@ -254,9 +256,9 @@
     let tiempoRestanteActual = 0;
     let preciosActuales = { vel2: 2, vel3: 5, mult2: 3, mult3: 7 };
     let adminUserIdActual = "";
+    let adminChatIdActual = localStorage.getItem("tap_admin_chat_id") || "";
     let tipoBoostModal = "VEL";
 
-    // Gesto de 20 toques al logo
     let logoTaps = 0;
     let logoTimer = null;
     document.getElementById("logoTap").addEventListener("click", () => {
@@ -274,6 +276,11 @@
       const m = Math.floor(s / 60);
       const r = s % 60;
       return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function actualizarPreviewAdmin() {
+      const url = document.getElementById("admImagen").value.trim();
+      if (url) document.getElementById("admPreviewImg").src = url;
     }
 
     function cambiarModoAuth(modo) {
@@ -385,9 +392,10 @@
 
         const urlFinal = data.data.display_url || data.data.url;
         document.getElementById("admImagen").value = urlFinal;
+        document.getElementById("admPreviewImg").src = urlFinal;
         document.getElementById("premioImg").src = urlFinal;
         fileInput.value = "";
-        msg.textContent = "Foto subida. Ahora pulsa Guardar Configuración.";
+        msg.textContent = "Foto subida. Ahora pulsa Guardar Configuración para fijarla en el sorteo.";
       } catch (err) {
         console.error(err);
         msg.textContent = "Error de red al subir a ImgBB.";
@@ -406,9 +414,18 @@
         tiempoRestanteActual = data.tiempoRestante;
         preciosActuales = data.precios || preciosActuales;
         adminUserIdActual = data.adminUserId || "";
+        if (data.adminChatId) {
+          adminChatIdActual = String(data.adminChatId);
+          localStorage.setItem("tap_admin_chat_id", adminChatIdActual);
+        }
 
         document.getElementById("tituloEvento").textContent = data.tituloEvento;
-        if (data.imagenPremio) document.getElementById("premioImg").src = data.imagenPremio;
+        if (data.imagenPremio) {
+          document.getElementById("premioImg").src = data.imagenPremio;
+          if (document.getElementById("modalAdmin").classList.contains("hidden")) {
+            document.getElementById("admPreviewImg").src = data.imagenPremio;
+          }
+        }
         document.getElementById("countAprobados").textContent = data.totalAprobados;
         document.getElementById("maxJugadores").textContent = data.maxJugadores;
         document.getElementById("countListos").textContent = data.totalListos;
@@ -425,6 +442,7 @@
           document.getElementById("admCupo").value = data.maxJugadores || 100;
           document.getElementById("admDuracion").value = data.duracionSeg || 120;
           document.getElementById("admPagoMovil").value = data.pagoMovil || "";
+          document.getElementById("admChatId").value = adminChatIdActual;
           document.getElementById("admEstado").value = estadoEventoActual;
           document.getElementById("admPVel2").value = preciosActuales.vel2;
           document.getElementById("admPVel3").value = preciosActuales.vel3;
@@ -541,7 +559,6 @@
       document.getElementById("miPuntaje").textContent = puntosConfirmados + (tapsPendientes * nivelMultActual);
     }
 
-    // Auto-tap según velocidad comprada (x1=manual, x2=4/seg, x3=8/seg)
     setInterval(() => {
       if (estadoEventoActual !== "EN_BATALLA" || !userId) return;
       if (nivelVelActual === 2) {
@@ -554,7 +571,6 @@
       }
     }, 250);
 
-    // Sincronización por lotes cada 1.2s
     setInterval(async () => {
       if (tapsPendientes <= 0 || enviandoTaps || !userId || estadoEventoActual !== "EN_BATALLA") return;
       enviandoTaps = true;
@@ -580,7 +596,6 @@
       }
     }, 1200);
 
-    // Reloj local sincronizado cada segundo
     setInterval(() => {
       if (estadoEventoActual === "EN_BATALLA" && tiempoRestanteActual > 0) {
         tiempoRestanteActual--;
@@ -590,7 +605,6 @@
       document.getElementById("timerBatalla").textContent = txt;
     }, 1000);
 
-    // Modal mejoras en vivo
     function abrirModalBoost(tipo) {
       tipoBoostModal = tipo;
       const sel = document.getElementById("selectNivelBoost");
@@ -632,7 +646,6 @@
       }
     }
 
-    // Modal Admin oculto
     function abrirModalAdmin() {
       const esAdmin = userId && adminUserIdActual && userId === adminUserIdActual;
       document.getElementById("btnReclamarAdmin").classList.toggle("hidden", Boolean(adminUserIdActual));
@@ -641,6 +654,8 @@
         : adminUserIdActual
           ? `Admin actual: ${adminUserIdActual} (Tu ID: ${userId || "sin registro"})`
           : "Sin administrador asignado aún.";
+      document.getElementById("admChatId").value = adminChatIdActual || "";
+      document.getElementById("admPreviewImg").src = document.getElementById("admImagen").value || document.getElementById("premioImg").src;
       document.getElementById("admImgbbKey").value = localStorage.getItem("tap_imgbb_key") || "";
       document.getElementById("admImgbbMsg").textContent = "";
       document.getElementById("admMsg").textContent = "";
@@ -664,6 +679,7 @@
 
     async function guardarConfigAdmin() {
       guardarImgbbKeyLocal();
+      const chatIdIngresado = document.getElementById("admChatId").value.trim();
       const payload = {
         action: "save_config",
         userId,
@@ -672,7 +688,7 @@
         maxJugadores: document.getElementById("admCupo").value,
         duracionSeg: document.getElementById("admDuracion").value,
         pagoMovil: document.getElementById("admPagoMovil").value,
-        adminChatId: document.getElementById("admChatId").value,
+        adminChatId: chatIdIngresado,
         precioVel2: document.getElementById("admPVel2").value,
         precioVel3: document.getElementById("admPVel3").value,
         precioMult2: document.getElementById("admPMult2").value,
@@ -685,8 +701,16 @@
         body: JSON.stringify(payload)
       });
       const data = await res.json();
-      document.getElementById("admMsg").textContent = data.ok ? "Configuración guardada." : (data.error || "Error");
-      if (data.ok) cargarEstado();
+      if (data.ok) {
+        if (chatIdIngresado) {
+          adminChatIdActual = chatIdIngresado;
+          localStorage.setItem("tap_admin_chat_id", adminChatIdActual);
+        }
+        document.getElementById("admMsg").textContent = "Configuración guardada.";
+        cargarEstado();
+      } else {
+        document.getElementById("admMsg").textContent = data.error || "Error al guardar (verifica si eres el admin).";
+      }
     }
 
     function renderRanking(ranking) {
