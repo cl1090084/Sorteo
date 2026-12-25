@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batalla Tap-Tap | Arena en Vivo</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --border: #22304f;
+      --accent: #00d2ff;
+      --green: #10b981;
+      --gold: #f59e0b;
+      --danger: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; justify-content: center; padding: 16px; }
+    .app { width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .logo-btn {
+      width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--accent);
+      background: #0d1629; color: var(--accent); font-weight: 900; font-size: 1rem;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none;
+    }
+    .hero-img { width: 100%; height: 170px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 10px; }
+    h1 { font-size: 1.2rem; color: var(--accent); }
+    h2 { font-size: 1.05rem; margin-bottom: 6px; }
+    p, label { font-size: 0.88rem; color: var(--muted); line-height: 1.35; }
+    .row-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 0.85rem; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; margin-top: 6px; }
+    .badge-wait { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
+    .badge-live { background: rgba(16, 185, 129, 0.2); color: var(--green); }
+    .pm-box { background: #0b0f19; border: 1px dashed var(--accent); border-radius: 10px; padding: 10px; margin-top: 8px; font-size: 0.85rem; color: var(--text); white-space: pre-line; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0b0f19; color: var(--text); margin-top: 8px; font-size: 0.92rem; }
+    button { width: 100%; padding: 11px; border: none; border-radius: 11px; font-weight: 700; font-size: 0.94rem; cursor: pointer; margin-top: 10px; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #007cf0, var(--accent)); color: #050a14; }
+    .btn-green { background: linear-gradient(135deg, #059669, var(--green)); color: #04130d; }
+    .btn-gold { background: linear-gradient(135deg, #d97706, var(--gold)); color: #120b01; }
+    .btn-tap {
+      width: 185px; height: 185px; border-radius: 50%; margin: 14px auto; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: radial-gradient(circle, #00d2ff, #005bb5);
+      color: #fff; font-size: 1.4rem; box-shadow: 0 0 26px rgba(0, 210, 255, 0.45); user-select: none;
+    }
+    .boost-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .boost-card { background: #0b0f19; border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+    .score-big { font-size: 2.3rem; font-weight: 800; color: var(--gold); text-align: center; }
+    .timer-big { font-size: 1.2rem; font-weight: 800; color: var(--green); text-align: center; }
+    .rank-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    .rank-item:last-child { border-bottom: none; }
+    .hidden { display: none !important; }
+    .msg { margin-top: 8px; font-size: 0.84rem; color: var(--gold); text-align: center; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(2, 6, 15, 0.85); display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 50; }
+    .modal-card { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--card); border: 1px solid var(--accent); border-radius: 16px; padding: 18px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="topbar">
+        <div id="logoTap" class="logo-btn" title="Admin">TAP</div>
+        <div>
+          <h1 id="tituloEvento">Cargando evento...</h1>
+          <span id="estadoBadge" class="badge badge-wait">Conectando...</span>
+        </div>
+      </div>
+      <img id="premioImg" class="hero-img" src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800" alt="Premio" />
+      <div class="row-stats">
+        <span>Aprobados: <strong id="countAprobados">0</strong>/<strong id="maxJugadores">100</strong></span>
+        <span>Listos: <strong id="countListos">0</strong></span>
+        <span>Tiempo: <strong id="relojGlobal">--:--</strong></span>
+      </div>
+    </div>
+
+    <!-- 1. Registro -->
+    <div id="viewRegistro" class="card">
+      <h2>1. Inscripción y Pago Móvil</h2>
+      <div class="pm-box" id="pagoMovilBox">Cargando datos de Pago Móvil...</div>
+      <input type="text" id="inputNombre" placeholder="Tu nombre o alias" />
+      <input type="text" id="inputRef" placeholder="Referencia de pago móvil" />
+      <button class="btn-primary" onclick="registrarPago()">Enviar Pago a Revisión</button>
+      <div id="regMsg" class="msg"></div>
+    </div>
+
+    <!-- 2. Sala de espera -->
+    <div id="viewEspera" class="card hidden">
+      <h2>2. Sala de Espera</h2>
+      <p id="esperaTexto">Verificando estado...</p>
+      <button id="btnListo" class="btn-green hidden" onclick="marcarListo()">¡ESTOY LISTO!</button>
+      <div id="esperaMsg" class="msg"></div>
+    </div>
+
+    <!-- 3. Arena de batalla -->
+    <div id="viewBatalla" class="card hidden">
+      <div class="timer-big" id="timerBatalla">02:00</div>
+      <div class="score-big" id="miPuntaje">0</div>
+      <p style="text-align:center;" id="statsNivel">Velocidad x1 | Multiplicador x1</p>
+
+      <button class="btn-tap" id="btnTap" onclick="sumarTapManual()">
+        TAP!
+        <span id="tapSub" style="font-size:0.85rem; opacity:0.9;">+1 pt/toque</span>
+      </button>
+
+      <div class="boost-grid">
+        <div class="boost-card">
+          <strong>⚡ Velocidad</strong>
+          <p id="velActualTxt">Nivel x1</p>
+          <button class="btn-gold" onclick="abrirModalBoost('VEL')">Mejorar Vel</button>
+        </div>
+        <div class="boost-card">
+          <strong>🔥 Tokens/Toque</strong>
+          <p id="multActualTxt">Nivel x1</p>
+          <button class="btn-gold" onclick="abrirModalBoost('MULT')">Mejorar x2/x3</button>
+        </div>
+      </div>
+      <div id="boostEstadoTxt" class="msg"></div>
+    </div>
+
+    <!-- Ranking -->
+    <div class="card">
+      <h3>🏆 Tabla de Posiciones</h3>
+      <div id="rankingList" style="margin-top:8px;"><p>Sin jugadores aún.</p></div>
+    </div>
+  </div>
+
+  <!-- Modal Compra de Mejora en Vivo -->
+  <div id="modalBoost" class="modal-bg hidden">
+    <div class="modal-card">
+      <h2 id="boostModalTitulo">Comprar Mejora</h2>
+      <div class="pm-box" id="boostPagoMovil"></div>
+      <label for="selectNivelBoost">Nivel a solicitar</label>
+      <select id="selectNivelBoost"></select>
+      <input type="text" id="inputRefBoost" placeholder="Referencia del Pago Móvil extra" />
+      <button class="btn-green" onclick="enviarCompraBoost()">Enviar Referencia a Telegram</button>
+      <button style="background:#334155; color:#fff;" onclick="cerrarModalBoost()">Cancelar</button>
+      <div id="boostModalMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- Panel Oculto Admin (20 toques al logo) -->
+  <div id="modalAdmin" class="modal-bg hidden">
+    <div class="modal-card">
+      <h2>⚙️ Configuración Oculta de Batalla</h2>
+      <p id="adminRolTxt">Verificando autorización...</p>
+      <button id="btnReclamarAdmin" class="btn-gold hidden" onclick="reclamarAdmin()">Tomar Control (Primer Admin)</button>
+
+      <label>Título del evento</label>
+      <input type="text" id="admTitulo" />
+      <label>URL imagen del producto/premio</label>
+      <input type="text" id="admImagen" />
+      <label>Cupo máximo de jugadores</label>
+      <input type="number" id="admCupo" min="2" max="500" />
+      <label>Duración de la batalla (segundos)</label>
+      <input type="number" id="admDuracion" min="15" max="3600" />
+      <label>Datos de Pago Móvil</label>
+      <input type="text" id="admPagoMovil" />
+      <label>Chat ID Admin Telegram (opcional)</label>
+      <input type="text" id="admChatId" />
+
+      <div class="boost-grid">
+        <div>
+          <label>Precio Vel x2</label>
+          <input type="number" id="admPVel2" step="0.5" />
+        </div>
+        <div>
+          <label>Precio Vel x3</label>
+          <input type="number" id="admPVel3" step="0.5" />
+        </div>
+        <div>
+          <label>Precio Mult x2</label>
+          <input type="number" id="admPMult2" step="0.5" />
+        </div>
+        <div>
+          <label>Precio Mult x3</label>
+          <input type="number" id="admPMult3" step="0.5" />
+        </div>
+      </div>
+
+      <label>Estado del evento</label>
+      <select id="admEstado">
+        <option value="ESPERANDO">ESPERANDO</option>
+        <option value="EN_BATALLA">EN_BATALLA</option>
+        <option value="FINALIZADO">FINALIZADO</option>
+      </select>
+
+      <button class="btn-primary" onclick="guardarConfigAdmin()">Guardar Configuración</button>
+      <button style="background:#334155; color:#fff;" onclick="cerrarModalAdmin()">Cerrar</button>
+      <div id="admMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "PEGA_AQUI_TU_URL_DE_GOOGLE_APPS_SCRIPT";
+
+    let userId = localStorage.getItem("tap_userId") || "";
+    let puntosConfirmados = 0;
+    let tapsPendientes = 0;
+    let enviandoTaps = false;
+    let nivelVelActual = 1;
+    let nivelMultActual = 1;
+    let estadoEventoActual = "ESPERANDO";
+    let tiempoRestanteActual = 0;
+    let preciosActuales = { vel2: 2, vel3: 5, mult2: 3, mult3: 7 };
+    let adminUserIdActual = "";
+    let tipoBoostModal = "VEL";
+
+    // Gesto de 20 toques al logo
+    let logoTaps = 0;
+    let logoTimer = null;
+    document.getElementById("logoTap").addEventListener("click", () => {
+      logoTaps++;
+      clearTimeout(logoTimer);
+      logoTimer = setTimeout(() => { logoTaps = 0; }, 3500);
+      if (logoTaps >= 20) {
+        logoTaps = 0;
+        abrirModalAdmin();
+      }
+    });
+
+    function fmtTiempo(seg) {
+      const s = Math.max(0, Number(seg) || 0);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    async function cargarEstado() {
+      try {
+        const res = await fetch(`${API_URL}?action=status&userId=${encodeURIComponent(userId)}`);
+        const data = await res.json();
+        if (!data.ok) return;
+
+        estadoEventoActual = data.estadoEvento;
+        tiempoRestanteActual = data.tiempoRestante;
+        preciosActuales = data.precios || preciosActuales;
+        adminUserIdActual = data.adminUserId || "";
+
+        document.getElementById("tituloEvento").textContent = data.tituloEvento;
+        if (data.imagenPremio) document.getElementById("premioImg").src = data.imagenPremio;
+        document.getElementById("countAprobados").textContent = data.totalAprobados;
+        document.getElementById("maxJugadores").textContent = data.maxJugadores;
+        document.getElementById("countListos").textContent = data.totalListos;
+        document.getElementById("pagoMovilBox").textContent = data.pagoMovil || "Consulta con el administrador.";
+        document.getElementById("boostPagoMovil").textContent = data.pagoMovil || "Consulta con el administrador.";
+
+        const badge = document.getElementById("estadoBadge");
+        badge.textContent = estadoEventoActual;
+        badge.className = "badge " + (estadoEventoActual === "EN_BATALLA" ? "badge-live" : "badge-wait");
+
+        // Precargar inputs del admin si no está editando
+        if (document.getElementById("modalAdmin").classList.contains("hidden")) {
+          document.getElementById("admTitulo").value = data.tituloEvento || "";
+          document.getElementById("admImagen").value = data.imagenPremio || "";
+          document.getElementById("admCupo").value = data.maxJugadores || 100;
+          document.getElementById("admDuracion").value = data.duracionSeg || 120;
+          document.getElementById("admPagoMovil").value = data.pagoMovil || "";
+          document.getElementById("admEstado").value = estadoEventoActual;
+          document.getElementById("admPVel2").value = preciosActuales.vel2;
+          document.getElementById("admPVel3").value = preciosActuales.vel3;
+          document.getElementById("admPMult2").value = preciosActuales.mult2;
+          document.getElementById("admPMult3").value = preciosActuales.mult3;
+        }
+
+        actualizarVistas(data.user);
+        renderRanking(data.ranking);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function actualizarVistas(user) {
+      const vReg = document.getElementById("viewRegistro");
+      const vEsp = document.getElementById("viewEspera");
+      const vBat = document.getElementById("viewBatalla");
+      vReg.classList.add("hidden");
+      vEsp.classList.add("hidden");
+      vBat.classList.add("hidden");
+
+      if (!user) {
+        vReg.classList.remove("hidden");
+        return;
+      }
+
+      nivelVelActual = user.nivelVelocidad || 1;
+      nivelMultActual = user.nivelMult || 1;
+
+      if (user.estadoPago === "PENDIENTE") {
+        vEsp.classList.remove("hidden");
+        document.getElementById("esperaTexto").textContent = `Hola ${user.nombre}, tu pago (${user.referencia}) está en revisión por Telegram.`;
+        document.getElementById("btnListo").classList.add("hidden");
+      } else if (user.estadoPago === "RECHAZADO") {
+        vReg.classList.remove("hidden");
+        document.getElementById("regMsg").textContent = "Pago rechazado. Envía una nueva referencia.";
+        localStorage.removeItem("tap_userId");
+        userId = "";
+      } else if (user.estadoPago === "APROBADO") {
+        if (estadoEventoActual === "EN_BATALLA") {
+          vBat.classList.remove("hidden");
+          puntosConfirmados = user.puntos;
+          document.getElementById("miPuntaje").textContent = puntosConfirmados + (tapsPendientes * nivelMultActual);
+          document.getElementById("statsNivel").textContent = `Velocidad x${nivelVelActual} | Multiplicador x${nivelMultActual}`;
+          document.getElementById("tapSub").textContent = `+${nivelMultActual} pt/toque`;
+          document.getElementById("velActualTxt").textContent = `Nivel x${nivelVelActual}`;
+          document.getElementById("multActualTxt").textContent = `Nivel x${nivelMultActual}`;
+          document.getElementById("boostEstadoTxt").textContent = user.boostPendiente
+            ? `Mejora pendiente de aprobación: ${user.boostPendiente} (Ref: ${user.refBoost})`
+            : "";
+        } else if (estadoEventoActual === "FINALIZADO") {
+          vEsp.classList.remove("hidden");
+          document.getElementById("esperaTexto").textContent = `🏁 Batalla finalizada. Puntaje final: ${user.puntos} pts.`;
+          document.getElementById("btnListo").classList.add("hidden");
+        } else {
+          vEsp.classList.remove("hidden");
+          if (user.listo) {
+            document.getElementById("esperaTexto").textContent = `✅ ¡Estás LISTO, ${user.nombre}! Esperando inicio...`;
+            document.getElementById("btnListo").classList.add("hidden");
+          } else {
+            document.getElementById("esperaTexto").textContent = `🎉 ¡Pago aprobado, ${user.nombre}! Confirma tu presencia.`;
+            document.getElementById("btnListo").classList.remove("hidden");
+          }
+        }
+      }
+    }
+
+    async function registrarPago() {
+      const nombre = document.getElementById("inputNombre").value.trim();
+      const referencia = document.getElementById("inputRef").value.trim();
+      if (!nombre || !referencia) {
+        document.getElementById("regMsg").textContent = "Completa nombre y referencia.";
+        return;
+      }
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "register", nombre, referencia })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        userId = data.userId;
+        localStorage.setItem("tap_userId", userId);
+        document.getElementById("regMsg").textContent = "";
+        cargarEstado();
+      } else {
+        document.getElementById("regMsg").textContent = data.error || "Error al registrar.";
+      }
+    }
+
+    async function marcarListo() {
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "ready", userId })
+      });
+      cargarEstado();
+    }
+
+    function sumarTapManual() {
+      if (estadoEventoActual !== "EN_BATALLA") return;
+      tapsPendientes++;
+      document.getElementById("miPuntaje").textContent = puntosConfirmados + (tapsPendientes * nivelMultActual);
+    }
+
+    // Auto-tap según velocidad comprada (x1=manual, x2=4/seg, x3=8/seg)
+    setInterval(() => {
+      if (estadoEventoActual !== "EN_BATALLA" || !userId) return;
+      if (nivelVelActual === 2) {
+        tapsPendientes += 1;
+      } else if (nivelVelActual === 3) {
+        tapsPendientes += 2;
+      }
+      if (nivelVelActual > 1) {
+        document.getElementById("miPuntaje").textContent = puntosConfirmados + (tapsPendientes * nivelMultActual);
+      }
+    }, 250);
+
+    // Sincronización por lotes cada 1.2s
+    setInterval(async () => {
+      if (tapsPendientes <= 0 || enviandoTaps || !userId || estadoEventoActual !== "EN_BATALLA") return;
+      enviandoTaps = true;
+      const lote = tapsPendientes;
+      tapsPendientes = 0;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "tap", userId, taps: lote })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          puntosConfirmados = data.puntos;
+          nivelMultActual = data.nivelMult || nivelMultActual;
+        } else {
+          tapsPendientes += lote;
+        }
+      } catch (e) {
+        tapsPendientes += lote;
+      } finally {
+        enviandoTaps = false;
+      }
+    }, 1200);
+
+    // Reloj local sincronizado cada segundo
+    setInterval(() => {
+      if (estadoEventoActual === "EN_BATALLA" && tiempoRestanteActual > 0) {
+        tiempoRestanteActual--;
+      }
+      const txt = fmtTiempo(tiempoRestanteActual);
+      document.getElementById("relojGlobal").textContent = txt;
+      document.getElementById("timerBatalla").textContent = txt;
+    }, 1000);
+
+    // Modal mejoras en vivo
+    function abrirModalBoost(tipo) {
+      tipoBoostModal = tipo;
+      const sel = document.getElementById("selectNivelBoost");
+      sel.innerHTML = "";
+      if (tipo === "VEL") {
+        document.getElementById("boostModalTitulo").textContent = "Mejorar Velocidad (Auto-Tap)";
+        sel.innerHTML = `<option value="2">Nivel x2 ($${preciosActuales.vel2})</option><option value="3">Nivel x3 ($${preciosActuales.vel3})</option>`;
+      } else {
+        document.getElementById("boostModalTitulo").textContent = "Mejorar Multiplicador de Tokens";
+        sel.innerHTML = `<option value="2">Multiplicador x2 ($${preciosActuales.mult2})</option><option value="3">Multiplicador x3 ($${preciosActuales.mult3})</option>`;
+      }
+      document.getElementById("inputRefBoost").value = "";
+      document.getElementById("boostModalMsg").textContent = "";
+      document.getElementById("modalBoost").classList.remove("hidden");
+    }
+
+    function cerrarModalBoost() {
+      document.getElementById("modalBoost").classList.add("hidden");
+    }
+
+    async function enviarCompraBoost() {
+      const nivel = Number(document.getElementById("selectNivelBoost").value);
+      const referencia = document.getElementById("inputRefBoost").value.trim();
+      if (!referencia) {
+        document.getElementById("boostModalMsg").textContent = "Ingresa la referencia de pago.";
+        return;
+      }
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "buy_boost", userId, tipo: tipoBoostModal, nivel, referencia })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        cerrarModalBoost();
+        cargarEstado();
+      } else {
+        document.getElementById("boostModalMsg").textContent = data.error || "Error al solicitar.";
+      }
+    }
+
+    // Modal Admin oculto
+    function abrirModalAdmin() {
+      const esAdmin = userId && adminUserIdActual && userId === adminUserIdActual;
+      document.getElementById("btnReclamarAdmin").classList.toggle("hidden", Boolean(adminUserIdActual));
+      document.getElementById("adminRolTxt").textContent = esAdmin
+        ? `Autorizado como Administrador (${userId})`
+        : adminUserIdActual
+          ? `Admin actual: ${adminUserIdActual} (Tu ID: ${userId || "sin registro"})`
+          : "Sin administrador asignado aún.";
+      document.getElementById("admMsg").textContent = "";
+      document.getElementById("modalAdmin").classList.remove("hidden");
+    }
+
+    function cerrarModalAdmin() {
+      document.getElementById("modalAdmin").classList.add("hidden");
+    }
+
+    async function reclamarAdmin() {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "claim_admin", userId })
+      });
+      const data = await res.json();
+      document.getElementById("admMsg").textContent = data.ok ? "Rol de administrador asignado." : data.error;
+      cargarEstado();
+    }
+
+    async function guardarConfigAdmin() {
+      const payload = {
+        action: "save_config",
+        userId,
+        tituloEvento: document.getElementById("admTitulo").value,
+        imagenPremio: document.getElementById("admImagen").value,
+        maxJugadores: document.getElementById("admCupo").value,
+        duracionSeg: document.getElementById("admDuracion").value,
+        pagoMovil: document.getElementById("admPagoMovil").value,
+        adminChatId: document.getElementById("admChatId").value,
+        precioVel2: document.getElementById("admPVel2").value,
+        precioVel3: document.getElementById("admPVel3").value,
+        precioMult2: document.getElementById("admPMult2").value,
+        precioMult3: document.getElementById("admPMult3").value,
+        estadoEvento: document.getElementById("admEstado").value
+      };
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById("admMsg").textContent = data.ok ? "Configuración guardada." : (data.error || "Error");
+      if (data.ok) cargarEstado();
+    }
+
+    function renderRanking(ranking) {
+      const box = document.getElementById("rankingList");
+      if (!ranking || ranking.length === 0) {
+        box.innerHTML = "<p>Sin jugadores aprobados aún.</p>";
+        return;
+      }
+      box.innerHTML = ranking.map((p, idx) => `
+        <div class="rank-item">
+          <span><strong>#${idx + 1}</strong> ${p.nombre} <small style="color:#94a3b8;">(v${p.nivelVelocidad}/x${p.nivelMult})</small></span>
+          <strong style="color:var(--gold);">${p.puntos} pts</strong>
+        </div>
+      `).join("");
+    }
+
+    cargarEstado();
+    setInterval(cargarEstado, 3000);
+  </script>
+</body>
+</html>
