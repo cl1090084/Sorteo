@@ -406,12 +406,15 @@
 
     async function cargarEstado() {
       try {
-        const res = await fetch(`${API_URL}?action=status&userId=${encodeURIComponent(userId)}`);
+        const res = await fetch(`${API_URL}?action=state&sorteo_id=SORTEO-01&usuario_id=${encodeURIComponent(userId)}`);
         const data = await res.json();
         if (!data.ok) return;
 
-        estadoEventoActual = data.estadoEvento;
-        tiempoRestanteActual = data.tiempoRestante;
+        const sorteo = data.sorteo || {};
+        const user = data.participante || null;
+
+        estadoEventoActual = sorteo.estado || data.estadoEvento || "ESPERANDO";
+        tiempoRestanteActual = Number(data.tiempoRestante ?? sorteo.tiempo_restante ?? 0);
         preciosActuales = data.precios || preciosActuales;
         adminUserIdActual = data.adminUserId || "";
         if (data.adminChatId) {
@@ -419,16 +422,17 @@
           localStorage.setItem("tap_admin_chat_id", adminChatIdActual);
         }
 
-        document.getElementById("tituloEvento").textContent = data.tituloEvento;
-        if (data.imagenPremio) {
-          document.getElementById("premioImg").src = data.imagenPremio;
+        document.getElementById("tituloEvento").textContent = sorteo.titulo || data.tituloEvento || "Batalla Tap-Tap";
+        const imgUrl = sorteo.imagen_url || data.imagenPremio || "";
+        if (imgUrl) {
+          document.getElementById("premioImg").src = imgUrl;
           if (document.getElementById("modalAdmin").classList.contains("hidden")) {
-            document.getElementById("admPreviewImg").src = data.imagenPremio;
+            document.getElementById("admPreviewImg").src = imgUrl;
           }
         }
-        document.getElementById("countAprobados").textContent = data.totalAprobados;
-        document.getElementById("maxJugadores").textContent = data.maxJugadores;
-        document.getElementById("countListos").textContent = data.totalListos;
+        document.getElementById("countAprobados").textContent = data.pagados ?? data.totalAprobados ?? 0;
+        document.getElementById("maxJugadores").textContent = sorteo.cupo_requerido ?? data.maxJugadores ?? 100;
+        document.getElementById("countListos").textContent = data.listos ?? data.totalListos ?? 0;
         document.getElementById("pagoMovilBox").textContent = data.pagoMovil || "Consulta con el administrador.";
         document.getElementById("boostPagoMovil").textContent = data.pagoMovil || "Consulta con el administrador.";
 
@@ -437,9 +441,9 @@
         badge.className = "badge " + (estadoEventoActual === "EN_BATALLA" ? "badge-live" : "badge-wait");
 
         if (document.getElementById("modalAdmin").classList.contains("hidden")) {
-          document.getElementById("admTitulo").value = data.tituloEvento || "";
-          document.getElementById("admImagen").value = data.imagenPremio || "";
-          document.getElementById("admCupo").value = data.maxJugadores || 100;
+          document.getElementById("admTitulo").value = sorteo.titulo || data.tituloEvento || "";
+          document.getElementById("admImagen").value = imgUrl;
+          document.getElementById("admCupo").value = sorteo.cupo_requerido || data.maxJugadores || 100;
           document.getElementById("admDuracion").value = data.duracionSeg || 120;
           document.getElementById("admPagoMovil").value = data.pagoMovil || "";
           document.getElementById("admChatId").value = adminChatIdActual;
@@ -450,8 +454,20 @@
           document.getElementById("admPMult3").value = preciosActuales.mult3;
         }
 
+        const userNorm = user ? {
+          nombre: user.nombre || usuarioActual || userId,
+          referencia: user.referencia || "",
+          estadoPago: String(user.pago_estado || user.estadoPago || "").toUpperCase(),
+          listo: Boolean(user.listo),
+          puntos: Number(user.puntos || 0),
+          nivelVelocidad: Number(user.nivelVelocidad || 1),
+          nivelMult: Number(user.nivelMult || 1),
+          boostPendiente: user.boostPendiente || "",
+          refBoost: user.refBoost || ""
+        } : null;
+
         actualizarBarraSesion();
-        actualizarVistas(data.user);
+        actualizarVistas(userNorm);
         renderRanking(data.ranking);
       } catch (err) {
         console.error(err);
@@ -514,6 +530,8 @@
             document.getElementById("btnListo").classList.remove("hidden");
           }
         }
+      } else {
+        vReg.classList.remove("hidden");
       }
     }
 
