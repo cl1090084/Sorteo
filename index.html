@@ -322,7 +322,7 @@
         return;
       }
 
-      const action = modoAuth === "login" ? "login_user" : "register_user";
+      const action = modoAuth === "login" ? "login" : "register";
       msg.textContent = modoAuth === "login" ? "Verificando credenciales..." : "Creando cuenta...";
 
       try {
@@ -336,7 +336,7 @@
           msg.textContent = data.error || "No se pudo completar el acceso.";
           return;
         }
-        userId = data.userId;
+        userId = data.userId || data.usuario_id || "";
         usuarioActual = data.usuario || usuario;
         localStorage.setItem("tap_userId", userId);
         localStorage.setItem("tap_usuario", usuarioActual);
@@ -535,7 +535,7 @@
       });
       const data = await res.json();
       if (data.ok) {
-        userId = data.userId || userId;
+        userId = data.userId || data.usuario_id || userId;
         localStorage.setItem("tap_userId", userId);
         document.getElementById("regMsg").textContent = "";
         cargarEstado();
